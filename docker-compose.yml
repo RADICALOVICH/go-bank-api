@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:17
+    container_name: bank_db
+    environment:
+      POSTGRES_USER: ${DB_USER:-bank}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-bank}
+      POSTGRES_DB: ${DB_NAME:-bank}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bank} -d ${DB_NAME:-bank}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: bank_mailhog
+    ports:
+      - "1025:1025" # SMTP — сюда шлёт приложение
+      - "8025:8025" # web UI — письма видно на http://localhost:8025
+
+  app:
+    build: .
+    container_name: bank_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_PORT: "8080"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-bank}
+      DB_PASSWORD: ${DB_PASSWORD:-bank}
+      DB_NAME: ${DB_NAME:-bank}
+      DB_SSLMODE: disable
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret-key}
+      HMAC_SECRET: ${HMAC_SECRET:-change-me-hmac-secret}
+      PGP_PASSPHRASE: ${PGP_PASSPHRASE:-change-me-pgp-passphrase}
+      CREDIT_MARGIN: ${CREDIT_MARGIN:-5}
+      SCHEDULER_INTERVAL: ${SCHEDULER_INTERVAL:-12h}
+      SMTP_HOST: ${SMTP_HOST:-mailhog}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@bank.local}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
